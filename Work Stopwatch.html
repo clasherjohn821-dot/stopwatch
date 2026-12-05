@@ -1,0 +1,198 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Work Stopwatch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one column. Total and current session up top, controls, add time, session log. */
+:root{--bg:#eef1f4;--panel:#fff;--ink:#131a24;--mute:#5a6575;--line:#d5dbe3;--go:#0b6e5a;--on-go:#fff;--stop:#a8431c;--face:'Space Grotesk',system-ui,sans-serif;--text:'Inter',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f141b;--panel:#18202a;--ink:#e8edf3;--mute:#9ba7b7;--line:#2c3744;--go:#4cc9a8;--on-go:#06231c;--stop:#f0946c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f141b;--panel:#18202a;--ink:#e8edf3;--mute:#9ba7b7;--line:#2c3744;--go:#4cc9a8;--on-go:#06231c;--stop:#f0946c;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--text);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+h2{font:500 13px var(--text);color:var(--mute);margin:0 0 10px}
+.label{color:var(--mute);font-size:13px}
+.time{font-family:var(--face);font-variant-numeric:tabular-nums;font-weight:700;line-height:1.1}
+#current{font-size:clamp(48px,15vw,80px);margin:4px 0}
+.running #current{color:var(--go)}
+.totalrow{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);margin-top:14px;padding-top:12px;gap:12px}
+#total{font-size:30px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:9px 14px;min-width:0}
+button{cursor:pointer;font-weight:500}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+#toggle{flex:1 1 140px;background:var(--go);border-color:var(--go);color:var(--on-go);font-weight:600;font-size:17px}
+form{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+form label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px}
+form input{width:84px;color:var(--ink)}
+form select{color:var(--ink);max-width:100%}
+.grow{flex:1 1 150px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+.name{border-color:transparent;background:transparent;padding:2px 4px;margin-left:-5px;font-weight:600;width:100%}
+.name:hover{border-color:var(--line)}
+li .time{font-size:20px;text-align:right}
+li.active .time{color:var(--go)}
+.meta{color:var(--mute);font-size:12px}
+.row{display:flex;gap:6px;justify-content:flex-end}
+.row button{padding:3px 10px;font-size:13px}
+.danger{color:var(--stop)}
+#msg{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.mergebar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mergebar button{padding:5px 12px;font-size:13px}
+.pick{width:18px;height:18px;margin:0 8px 0 0;flex:none;accent-color:var(--go)}
+.title{display:flex;align-items:center;min-width:0}
+footer{color:var(--mute);font-size:12px;text-align:center}
+</style>
+<main>
+  <section id="clock">
+    <div class="label" id="curLabel">Current session</div>
+    <div class="time" id="current">0:00:00</div>
+    <div class="totalrow"><span class="label">Total across all sessions</span><span class="time" id="total">0:00:00</span></div>
+    <div class="btns">
+      <button id="toggle">Start</button>
+      <button id="new">New session</button>
+    </div>
+  </section>
+  <section>
+    <h2>Add time you've already done</h2>
+    <form id="add">
+      <label>Hours<input id="hrs" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="0"></label>
+      <label>Minutes<input id="mins" type="number" min="0" max="9999" step="1" inputmode="numeric" placeholder="0"></label>
+      <label class="grow">Add to<select id="target"></select></label>
+      <button>Add time</button>
+    </form>
+  </section>
+  <section id="msg" hidden><span id="msgText"></span><span class="row"><button id="yes"></button><button id="no">Dismiss</button></span></section>
+  <section>
+    <h2>Sessions</h2>
+    <div class="mergebar"><button id="merge">Merge sessions</button><button id="doMerge" hidden>Merge selected</button><span class="meta" id="mergeHint" hidden>Tick two or more sessions.</span></div>
+    <ul id="list"></ul>
+    <div class="row" style="margin-top:10px"><button id="reset" class="danger">Clear all sessions</button></div>
+  </section>
+  <footer><span id="status">Loading your saved time…</span><br>Space bar starts and pauses.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), KEY='work-stopwatch';
+let S={sessions:[],activeId:null,startedAt:null,updatedAt:0}, ref=null, remoteSeen=false, writing=false, dirty=false, undo=null, picked=null;
+try{const c=JSON.parse(localStorage.getItem(KEY));if(c&&Array.isArray(c.sessions))S=c}catch(e){}
+
+const find=id=>S.sessions.find(s=>s.id===id);
+const live=s=>s.ms+(s.id===S.activeId&&S.startedAt?Math.max(0,Date.now()-S.startedAt):0);
+const fmt=ms=>{const t=Math.floor(ms/1000);return Math.floor(t/3600)+':'+String(Math.floor(t/60)%60).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+const makeSession=()=>{const n=S.sessions.reduce((m,s)=>Math.max(m,s.n||0),0)+1;const s={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),n,name:'Session '+n,ms:0,added:0,created:Date.now()};S.sessions.push(s);return s};
+const pause=()=>{const s=find(S.activeId);if(s&&S.startedAt)s.ms=live(s);S.startedAt=null};
+
+function cache(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+async function push(){
+  if(!ref||!remoteSeen)return;
+  dirty=true;if(writing)return;writing=true;
+  while(dirty){dirty=false;
+    try{await ref.set(JSON.parse(JSON.stringify(S)));$('status').textContent='Saved to your account.'}
+    catch(e){$('status').textContent="Couldn't save online. Your time is kept in this browser if it allows storage."}
+  }
+  writing=false;
+}
+function commit(){S.updatedAt=Date.now();cache();render();push()}
+
+function el(tag,props){return Object.assign(document.createElement(tag),props)}
+function render(){
+  const list=$('list');list.textContent='';
+  if(!S.sessions.length)list.append(el('li',{className:'meta',textContent:'No sessions yet. Press Start, or add time you have already done.'}));
+  for(const s of [...S.sessions].reverse()){
+    const on=s.id===S.activeId;
+    const li=el('li',{className:on?'active':''});
+    const name=el('input',{className:'name',id:'n-'+s.id,value:s.name,maxLength:80,ariaLabel:'Session name'});
+    name.onchange=()=>{s.name=name.value.trim()||'Session '+s.n;commit()};
+    const time=el('span',{className:'time',textContent:fmt(live(s))});time.dataset.id=s.id;
+    const d=new Date(s.created).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+    const meta=el('span',{className:'meta',textContent:d+(s.added?' · includes '+fmt(s.added)+' added by hand':'')+(on?' · current':'')});
+    const row=el('span',{className:'row'});
+    if(!on){const b=el('button',{textContent:'Continue'});b.onclick=()=>{pause();S.activeId=s.id;S.startedAt=Date.now();commit()};row.append(b)}
+    const del=el('button',{textContent:'Delete',className:'danger'});
+    del.onclick=()=>{const before=JSON.stringify(S);if(on){S.activeId=null;S.startedAt=null}S.sessions=S.sessions.filter(x=>x!==s);commit();offer('Deleted “'+s.name+'”.','Undo',()=>{S=JSON.parse(before);commit()})};
+    row.append(del);const title=el('span',{className:'title'});
+    if(picked){const box=el('input',{type:'checkbox',className:'pick',id:'p-'+s.id,checked:picked.has(s.id),ariaLabel:'Select '+s.name+' to merge'});box.onchange=()=>{box.checked?picked.add(s.id):picked.delete(s.id);mergeUI()};title.append(box);row.hidden=true}
+    title.append(name);li.append(title,time,meta,row);list.append(li);
+  }
+  const sel=$('target'),keep=sel.value;sel.textContent='';
+  sel.append(new Option('A new entry','new'));
+  for(const s of [...S.sessions].reverse())sel.append(new Option(s.name,s.id));
+  sel.value=find(keep)||keep==='new'?keep:(S.activeId||'new');
+  $('reset').hidden=!S.sessions.length;
+  mergeUI();
+  tick();
+}
+function mergeUI(){
+  if(picked&&S.sessions.length<2)picked=null;
+  if(picked)for(const id of picked)if(!find(id))picked.delete(id);
+  $('merge').textContent=picked?'Cancel':'Merge sessions';
+  $('merge').hidden=S.sessions.length<2;
+  $('doMerge').hidden=$('mergeHint').hidden=!picked;
+  $('doMerge').disabled=!picked||picked.size<2;
+}
+function tick(){
+  const a=find(S.activeId),run=!!(a&&S.startedAt);
+  $('current').textContent=fmt(a?live(a):0);
+  $('total').textContent=fmt(S.sessions.reduce((t,s)=>t+live(s),0));
+  $('curLabel').textContent=(a?a.name:'Current session')+(run?' · running':a?' · paused':'');
+  $('toggle').textContent=run?'Pause':a&&a.ms?'Resume':'Start';
+  $('clock').classList.toggle('running',run);
+  if(a){const t=document.querySelector('.time[data-id="'+a.id+'"]');if(t)t.textContent=fmt(live(a))}
+  document.title=run?fmt(live(a))+' · Work Stopwatch':'Work Stopwatch';
+}
+function offer(text,label,fn){undo=fn;$('msgText').textContent=text;$('yes').textContent=label;$('msg').hidden=false}
+$('yes').onclick=()=>{$('msg').hidden=true;if(undo)undo();undo=null};
+$('no').onclick=()=>{$('msg').hidden=true;undo=null};
+
+$('toggle').onclick=()=>{if(S.startedAt)pause();else{if(!find(S.activeId))S.activeId=makeSession().id;S.startedAt=Date.now()}commit()};
+$('new').onclick=()=>{const run=!!S.startedAt;pause();const a=find(S.activeId);if(a&&!a.ms){S.startedAt=run?Date.now():null}else{S.activeId=makeSession().id;S.startedAt=run?Date.now():null}commit()};
+$('add').onsubmit=e=>{
+  e.preventDefault();
+  const ms=Math.round((Math.max(0,+$('hrs').value||0)*60+Math.max(0,+$('mins').value||0))*60000);
+  if(!ms)return;
+  let s=find($('target').value);
+  if(!s){s=makeSession();s.name='Earlier work '+s.n}
+  s.ms+=ms;s.added+=ms;$('hrs').value=$('mins').value='';commit();
+};
+$('merge').onclick=()=>{picked=picked?null:new Set();render()};
+$('doMerge').onclick=()=>{
+  const chosen=S.sessions.filter(s=>picked&&picked.has(s.id));
+  if(chosen.length<2)return;
+  const before=JSON.stringify(S),[keep,...rest]=chosen;
+  for(const s of rest){keep.ms+=s.ms;keep.added+=s.added}
+  if(chosen.some(s=>s.id===S.activeId))S.activeId=keep.id;
+  S.sessions=S.sessions.filter(s=>!rest.includes(s));
+  picked=null;commit();
+  offer('Merged '+chosen.length+' sessions into “'+keep.name+'”.','Undo',()=>{S=JSON.parse(before);commit()});
+  $('msg').scrollIntoView({block:'nearest'});
+};
+$('reset').onclick=()=>{const before=JSON.stringify(S);offer('Clear every session and reset the total?','Yes, clear all',()=>{S={sessions:[],activeId:null,startedAt:null,updatedAt:0};commit();offer('All sessions cleared.','Undo',()=>{S=JSON.parse(before);commit()})});$('msg').scrollIntoView({block:'nearest'})};
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!/INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)){e.preventDefault();if(!$('toggle').disabled)$('toggle').click()}});
+
+const controls=v=>['toggle','new','reset','merge'].forEach(i=>$(i).disabled=v);
+const localOnly=()=>{controls(false);$('status').textContent='Saved in this browser only.'};
+render();setInterval(tick,250);controls(true);
+(async()=>{
+  const fallback=setTimeout(localOnly,5000);
+  try{
+    const c=window.claude;
+    const db=c&&c.use?await c.use('db'):null, user=db?await c.use('user'):null, id=user?await user.id():null;
+    if(!id){clearTimeout(fallback);localOnly();return}
+    ref=db.doc('data/users/'+id+'/stopwatch/state');
+    ref.onSnapshot(snap=>{
+      clearTimeout(fallback);controls(false);
+      const r=snap.exists?JSON.parse(JSON.stringify(snap.data())):null;
+      const first=!remoteSeen;remoteSeen=true;
+      if(r&&r.updatedAt>S.updatedAt){S=r;cache();render()}
+      else if(first&&S.updatedAt&&(!r||S.updatedAt>r.updatedAt))push();
+      $('status').textContent='Saved to your account.';
+    },()=>{clearTimeout(fallback);ref=null;localOnly()});
+  }catch(e){clearTimeout(fallback);localOnly()}
+})();
+</script>
+
+</body></html>
